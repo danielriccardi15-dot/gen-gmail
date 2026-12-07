@@ -1,0 +1,361 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>VoidMail — Temporary Email</title>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg:#0a0a0f;--surface:#111118;--surface2:#18181f;--border:#242430;
+    --accent:#7c6aff;--accent2:#a78bfa;--accent-glow:rgba(124,106,255,0.15);
+    --text:#e8e8f0;--text2:#8888a0;--text3:#55556a;
+    --success:#34d399;--danger:#f87171;
+    --mono:'JetBrains Mono',monospace;--sans:'Space Grotesk',sans-serif;
+  }
+  *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+  html,body{min-height:100%;background:var(--bg);color:var(--text);font-family:var(--sans);font-size:15px;line-height:1.6;-webkit-font-smoothing:antialiased}
+  body{padding:env(safe-area-inset-top,0px) 0 env(safe-area-inset-bottom,0px)}
+  .shell{max-width:780px;margin:0 auto;padding:2rem 1.25rem 4rem}
+  header{display:flex;align-items:center;justify-content:space-between;margin-bottom:3rem;padding-bottom:1.5rem;border-bottom:1px solid var(--border)}
+  .logo{display:flex;align-items:center;gap:.6rem}
+  .logo-mark{width:32px;height:32px;background:var(--accent);border-radius:8px;display:flex;align-items:center;justify-content:center;box-shadow:0 0 20px var(--accent-glow)}
+  .logo-mark svg{width:18px;height:18px}
+  .logo-name{font-size:1.1rem;font-weight:700;letter-spacing:-.02em}
+  .logo-name span{color:var(--accent)}
+  .badge{font-family:var(--mono);font-size:.7rem;color:var(--text3);border:1px solid var(--border);padding:.25rem .6rem;border-radius:999px}
+  .hero{margin-bottom:2.5rem}
+  .hero h1{font-size:clamp(1.8rem,5vw,2.6rem);font-weight:700;letter-spacing:-.04em;line-height:1.1;margin-bottom:.75rem}
+  .hero h1 em{font-style:normal;color:var(--accent2)}
+  .hero p{color:var(--text2);max-width:480px;font-size:.95rem}
+  .email-card{background:var(--surface);border:1px solid var(--border);border-radius:16px;padding:1.5rem;margin-bottom:1.5rem;position:relative;overflow:hidden}
+  .email-card::before{content:'';position:absolute;top:0;left:0;right:0;height:1px;background:linear-gradient(90deg,transparent,var(--accent),transparent);opacity:.6}
+  .email-label{font-family:var(--mono);font-size:.7rem;color:var(--text3);text-transform:uppercase;letter-spacing:.08em;margin-bottom:.6rem}
+  .email-row{display:flex;align-items:center;gap:.75rem;flex-wrap:wrap}
+  .email-address{font-family:var(--mono);font-size:1rem;font-weight:500;color:var(--text);background:var(--surface2);border:1px solid var(--border);border-radius:8px;padding:.6rem 1rem;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;cursor:default;user-select:all}
+  .email-address.loading{color:var(--text3);font-style:italic}
+  .btn{font-family:var(--sans);font-size:.85rem;font-weight:600;padding:.6rem 1.1rem;border-radius:8px;border:none;cursor:pointer;transition:opacity .15s,transform .1s;white-space:nowrap;display:inline-flex;align-items:center;gap:.4rem}
+  .btn:active{transform:scale(.97)}
+  .btn-primary{background:var(--accent);color:#fff;box-shadow:0 0 24px var(--accent-glow)}
+  .btn-primary:hover{opacity:.88}
+  .btn-ghost{background:var(--surface2);color:var(--text2);border:1px solid var(--border)}
+  .btn-ghost:hover{color:var(--text);border-color:var(--accent)}
+  .btn-copy{background:var(--surface2);color:var(--text2);border:1px solid var(--border);min-width:72px}
+  .btn-copy.copied{color:var(--success);border-color:var(--success)}
+  .status-bar{display:flex;align-items:center;justify-content:space-between;padding:0 .25rem;margin-bottom:1.5rem;flex-wrap:wrap;gap:.5rem}
+  .status-dot{display:inline-flex;align-items:center;gap:.4rem;font-size:.8rem;color:var(--text2)}
+  .dot{width:7px;height:7px;border-radius:50%;background:var(--text3)}
+  .dot.live{background:var(--success);box-shadow:0 0 8px var(--success);animation:pulse 2s infinite}
+  .dot.dead{background:var(--danger)}
+  @keyframes pulse{0%,100%{opacity:1}50%{opacity:.4}}
+  .inbox-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:1rem}
+  .inbox-title{font-size:.85rem;font-weight:600;color:var(--text2);text-transform:uppercase;letter-spacing:.06em}
+  .inbox-count{font-family:var(--mono);font-size:.75rem;color:var(--accent2);background:var(--accent-glow);padding:.15rem .5rem;border-radius:999px}
+  .inbox-empty{background:var(--surface);border:1px dashed var(--border);border-radius:12px;padding:3rem 1.5rem;text-align:center;color:var(--text3)}
+  .inbox-empty .icon{font-size:2.5rem;margin-bottom:.75rem;opacity:.5}
+  .inbox-empty p{font-size:.9rem}
+  .mail-list{display:flex;flex-direction:column;gap:.75rem}
+  .mail-item{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:1rem 1.25rem;cursor:pointer;transition:border-color .15s,background .15s}
+  .mail-item:hover{border-color:var(--accent);background:var(--surface2)}
+  .mail-item.unread{border-left:3px solid var(--accent)}
+  .mail-meta{display:flex;align-items:center;justify-content:space-between;margin-bottom:.3rem;gap:.5rem}
+  .mail-from{font-weight:600;font-size:.88rem;color:var(--text);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .mail-time{font-family:var(--mono);font-size:.7rem;color:var(--text3);white-space:nowrap}
+  .mail-subject{font-size:.85rem;color:var(--text2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .modal-overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,.75);backdrop-filter:blur(4px);z-index:100;align-items:center;justify-content:center;padding:1rem}
+  .modal-overlay.open{display:flex}
+  .modal{background:var(--surface);border:1px solid var(--border);border-radius:16px;width:100%;max-width:640px;max-height:85vh;display:flex;flex-direction:column;overflow:hidden}
+  .modal-head{padding:1.25rem 1.5rem;border-bottom:1px solid var(--border);display:flex;align-items:flex-start;justify-content:space-between;gap:1rem}
+  .modal-subject{font-size:1rem;font-weight:600;color:var(--text);line-height:1.3}
+  .modal-from{font-size:.8rem;color:var(--text2);margin-top:.25rem}
+  .modal-body{padding:1.5rem;overflow-y:auto;flex:1;font-size:.9rem;line-height:1.7;color:var(--text);white-space:pre-wrap;word-break:break-word}
+  .btn-close{background:var(--surface2);border:1px solid var(--border);color:var(--text2);border-radius:8px;width:32px;height:32px;display:flex;align-items:center;justify-content:center;cursor:pointer;flex-shrink:0;font-size:1.1rem;transition:color .15s}
+  .btn-close:hover{color:var(--text)}
+  .toast{position:fixed;bottom:calc(1.5rem + env(safe-area-inset-bottom,0px));left:50%;transform:translateX(-50%) translateY(8px);background:var(--surface2);border:1px solid var(--border);border-radius:8px;padding:.6rem 1.2rem;font-size:.85rem;color:var(--text);z-index:200;opacity:0;transition:opacity .2s,transform .2s;pointer-events:none;white-space:nowrap}
+  .toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+  .provider-tag{font-family:var(--mono);font-size:.65rem;color:var(--text3);margin-top:.5rem}
+  @media(max-width:480px){.email-row{flex-direction:column;align-items:stretch}.btn{justify-content:center}}
+</style>
+</head>
+<body>
+<div class="shell">
+  <header>
+    <div class="logo">
+      <div class="logo-mark">
+        <svg viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M21 8l-9 7-9-7"/><rect x="2" y="6" width="20" height="14" rx="3"/>
+        </svg>
+      </div>
+      <span class="logo-name">Void<span>Mail</span></span>
+    </div>
+    <span class="badge">temp · anonymous</span>
+  </header>
+
+  <div class="hero">
+    <h1>Email temporanea,<br><em>istantanea.</em></h1>
+    <p>Genera un indirizzo usa e getta. Ricevi email direttamente qui, niente registrazione, niente tracce.</p>
+  </div>
+
+  <div class="email-card">
+    <div class="email-label">Il tuo indirizzo</div>
+    <div class="email-row">
+      <div class="email-address loading" id="emailDisplay">Generazione in corso...</div>
+      <button class="btn btn-copy" id="copyBtn" onclick="copyEmail()" disabled>Copia</button>
+      <button class="btn btn-ghost" id="newBtn" onclick="generateEmail()">↺ Nuovo</button>
+    </div>
+    <div class="provider-tag" id="providerTag"></div>
+  </div>
+
+  <div class="status-bar">
+    <div class="status-dot">
+      <span class="dot" id="statusDot"></span>
+      <span id="statusText">Connessione...</span>
+    </div>
+    <button class="btn btn-ghost" style="font-size:.8rem;padding:.4rem .9rem" onclick="checkInbox()">⟳ Aggiorna</button>
+  </div>
+
+  <div class="inbox-header">
+    <span class="inbox-title">Inbox</span>
+    <span class="inbox-count" id="inboxCount">0 email</span>
+  </div>
+
+  <div id="inboxContainer">
+    <div class="inbox-empty">
+      <div class="icon">📭</div>
+      <p>Nessuna email ancora.<br>Usa questo indirizzo su Discord o altri siti.</p>
+    </div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="modalOverlay" onclick="closeModal(event)">
+  <div class="modal">
+    <div class="modal-head">
+      <div>
+        <div class="modal-subject" id="modalSubject"></div>
+        <div class="modal-from" id="modalFrom"></div>
+      </div>
+      <button class="btn-close" onclick="closeModalDirect()">✕</button>
+    </div>
+    <div class="modal-body" id="modalBody"></div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+// ── State ──────────────────────────────────────────────
+let currentEmail = '';
+let sessionId    = '';   // 1secmail: login token; guerrilla: PHPSESSID
+let messages     = [];
+let readSet      = new Set();
+let pollTimer    = null;
+let provider     = '';   // '1secmail' | 'guerrilla' | 'inboxkitten'
+
+// ── Utils ──────────────────────────────────────────────
+function rand(n, chars='abcdefghijklmnopqrstuvwxyz0123456789'){
+  return Array.from({length:n},()=>chars[Math.floor(Math.random()*chars.length)]).join('');
+}
+function esc(s){ return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+function fmt(ts){
+  const d = typeof ts==='number' ? new Date(ts*1000) : new Date(ts);
+  const diff = (Date.now()-d)/1000;
+  if(diff<60) return 'adesso';
+  if(diff<3600) return Math.floor(diff/60)+'m fa';
+  if(diff<86400) return Math.floor(diff/3600)+'h fa';
+  return d.toLocaleDateString('it-IT');
+}
+function toast(msg,ms=2400){
+  const el=document.getElementById('toast');
+  el.textContent=msg; el.classList.add('show');
+  setTimeout(()=>el.classList.remove('show'),ms);
+}
+function setStatus(live,txt){
+  document.getElementById('statusDot').className='dot '+(live?'live':'dead');
+  document.getElementById('statusText').textContent=txt;
+}
+function setEmail(addr){
+  currentEmail=addr;
+  const el=document.getElementById('emailDisplay');
+  el.textContent=addr; el.className='email-address';
+  document.getElementById('copyBtn').disabled=false;
+}
+
+// ── PROVIDER: 1secmail ─────────────────────────────────
+// Public API, no CORS issues, no auth needed
+const DOMAINS_1SEC = ['1secmail.com','1secmail.net','1secmail.org','wwjmp.com','esiix.com','xojxe.com','yoggm.com'];
+
+async function generate1secmail(){
+  const login  = rand(10);
+  const domain = DOMAINS_1SEC[Math.floor(Math.random()*DOMAINS_1SEC.length)];
+  const addr   = `${login}@${domain}`;
+  // Trigger inbox creation (first check)
+  await fetch(`https://www.1secmail.com/api/v1/?action=getMessages&login=${login}&domain=${domain}`);
+  provider  = '1secmail';
+  sessionId = login+'|'+domain;
+  setEmail(addr);
+  document.getElementById('providerTag').textContent = 'via 1secmail.com';
+  setStatus(true,'Inbox attiva — aggiornamento ogni 10s');
+  toast('✓ Email generata');
+}
+
+async function check1secmail(){
+  const [login,domain] = sessionId.split('|');
+  const res = await fetch(`https://www.1secmail.com/api/v1/?action=getMessages&login=${login}&domain=${domain}`);
+  if(!res.ok) throw new Error('1secmail fetch failed: '+res.status);
+  const list = await res.json();
+  // list = [{id,from,subject,date}]
+  messages = list.map(m=>({
+    id:    String(m.id),
+    from:  m.from,
+    subject: m.subject,
+    date:  m.date,
+    _login: login,
+    _domain: domain
+  }));
+}
+
+async function open1secmail(id){
+  const m = messages.find(x=>x.id===id);
+  if(!m) return;
+  const res = await fetch(`https://www.1secmail.com/api/v1/?action=readMessage&login=${m._login}&domain=${m._domain}&id=${id}`);
+  const data = await res.json();
+  document.getElementById('modalSubject').textContent = data.subject||'(nessun oggetto)';
+  document.getElementById('modalFrom').textContent    = `Da: ${data.from} · ${fmt(data.date)}`;
+  const body = document.getElementById('modalBody');
+  if(data.htmlBody){
+    const iframe = document.createElement('iframe');
+    iframe.setAttribute('sandbox','allow-same-origin');
+    iframe.style.cssText='width:100%;border:none;min-height:300px;border-radius:8px;background:white';
+    iframe.srcdoc = data.htmlBody;
+    body.innerHTML=''; body.appendChild(iframe);
+    iframe.onload=()=>{ try{ iframe.style.height=iframe.contentDocument.body.scrollHeight+32+'px'; }catch(e){} };
+  } else {
+    body.textContent = data.textBody||'(corpo vuoto)';
+  }
+}
+
+// ── PROVIDER: InboxKitten (fallback) ───────────────────
+async function generateInboxKitten(){
+  const alias = rand(12);
+  const addr  = `${alias}@inboxkitten.com`;
+  provider    = 'inboxkitten';
+  sessionId   = alias;
+  setEmail(addr);
+  document.getElementById('providerTag').textContent = 'via inboxkitten.com';
+  setStatus(true,'Inbox attiva — aggiornamento ogni 10s');
+  toast('✓ Email generata (fallback)');
+}
+
+async function checkInboxKitten(){
+  const res = await fetch(`https://inboxkitten.com/api/v1/inbox/search?to=${sessionId}@inboxkitten.com`);
+  if(!res.ok) throw new Error('inboxkitten fail: '+res.status);
+  const list = await res.json();
+  messages = (list||[]).map(m=>({
+    id:      String(m.id),
+    from:    m.from,
+    subject: m.subject,
+    date:    m.date
+  }));
+}
+
+async function openInboxKitten(id){
+  const m = messages.find(x=>x.id===id);
+  if(!m) return;
+  const res = await fetch(`https://inboxkitten.com/api/v1/inbox/email?to=${sessionId}@inboxkitten.com&id=${id}`);
+  const data = await res.json();
+  document.getElementById('modalSubject').textContent = data.subject||'(nessun oggetto)';
+  document.getElementById('modalFrom').textContent    = `Da: ${data.from} · ${fmt(data.date)}`;
+  const body = document.getElementById('modalBody');
+  body.textContent = data.text || data.body || '(corpo vuoto)';
+}
+
+// ── Orchestration ──────────────────────────────────────
+async function generateEmail(){
+  if(pollTimer) clearInterval(pollTimer);
+  messages=[]; readSet=new Set(); provider=''; sessionId=''; currentEmail='';
+  document.getElementById('emailDisplay').textContent='Generazione...';
+  document.getElementById('emailDisplay').className='email-address loading';
+  document.getElementById('copyBtn').disabled=true;
+  document.getElementById('providerTag').textContent='';
+  setStatus(false,'Connessione...');
+  renderInbox();
+
+  // Try 1secmail first
+  try {
+    await generate1secmail();
+  } catch(e) {
+    console.warn('1secmail failed:',e);
+    // Try InboxKitten
+    try {
+      await generateInboxKitten();
+    } catch(e2) {
+      setStatus(false,'Tutti i provider falliti — riprova');
+      document.getElementById('emailDisplay').textContent='Generazione fallita — ↺ Riprova';
+      toast('❌ Provider non raggiungibili', 3500);
+      return;
+    }
+  }
+
+  await checkInbox();
+  pollTimer = setInterval(checkInbox, 10000);
+}
+
+async function checkInbox(){
+  if(!provider) return;
+  try {
+    if(provider==='1secmail')    await check1secmail();
+    if(provider==='inboxkitten') await checkInboxKitten();
+    renderInbox();
+  } catch(e) {
+    console.warn('checkInbox error:',e);
+  }
+}
+
+async function openMessage(id){
+  readSet.add(id);
+  renderInbox();
+  try {
+    if(provider==='1secmail')    await open1secmail(id);
+    if(provider==='inboxkitten') await openInboxKitten(id);
+    document.getElementById('modalOverlay').classList.add('open');
+  } catch(e) {
+    toast('Errore caricamento email',2000);
+  }
+}
+
+function renderInbox(){
+  const c = document.getElementById('inboxContainer');
+  document.getElementById('inboxCount').textContent = messages.length+' email';
+  if(!messages.length){
+    c.innerHTML=`<div class="inbox-empty"><div class="icon">📭</div><p>Nessuna email ancora.<br>Usa questo indirizzo su Discord o altri siti.</p></div>`;
+    return;
+  }
+  c.innerHTML=`<div class="mail-list">${messages.map(m=>`
+    <div class="mail-item ${!readSet.has(m.id)?'unread':''}" onclick="openMessage('${m.id}')">
+      <div class="mail-meta">
+        <div class="mail-from">${esc(m.from||'Unknown')}</div>
+        <div class="mail-time">${fmt(m.date)}</div>
+      </div>
+      <div class="mail-subject">${esc(m.subject||'(nessun oggetto)')}</div>
+    </div>`).join('')}</div>`;
+}
+
+async function copyEmail(){
+  if(!currentEmail) return;
+  try {
+    await navigator.clipboard.writeText(currentEmail);
+    const btn=document.getElementById('copyBtn');
+    btn.textContent='✓ Copiata'; btn.classList.add('copied');
+    setTimeout(()=>{ btn.textContent='Copia'; btn.classList.remove('copied'); },2000);
+  } catch(e){ toast('Copia: '+currentEmail,4000); }
+}
+
+function closeModal(e){ if(e.target===document.getElementById('modalOverlay')) closeModalDirect(); }
+function closeModalDirect(){ document.getElementById('modalOverlay').classList.remove('open'); }
+document.addEventListener('keydown',e=>{ if(e.key==='Escape') closeModalDirect(); });
+
+// Boot
+generateEmail();
+</script>
+</body>
+</html>
